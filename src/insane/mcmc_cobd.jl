@@ -46,7 +46,7 @@ function insane_cobd(tree    ::sTf_label,
                      ψ_prior ::NTuple{2,Float64}     = (1.0, 1.0),
                      ω_prior ::NTuple{2,Float64}     = (1.0, 0.2),
                      ψω_epoch::Vector{Float64}       = Float64[],
-                     f_epoch ::Vector{Int64}         = zeros(Int64, lastindex(ψ_epoch) + 1),
+                     f_epoch ::Vector{Int64}         = zeros(Int64, lastindex(ψω_epoch) + 1),
                      niter   ::Int64                 = 1_000,
                      nthin   ::Int64                 = 10,
                      nburn   ::Int64                 = 200,
@@ -344,7 +344,7 @@ end
 
 const FORMATS_d6 = 
         Dict(
-          nep => Printf.Format("%i\t%.8f\t%.8f\t%.8f\t%.8f\t%.8f" * repeat("\t%.8f", 2*nep) * "\n" )
+          nep => Printf.Format("%i\t%.8f\t%.8f\t%.8f\t%.8f" * repeat("\t%.8f", 2*nep) * "\n" )
         for nep in 1:100)
 
 
@@ -426,7 +426,7 @@ function mcmc_cobd(Ξ       ::Vector{sTfbd},
   # logging
   nlogs = fld(niter,nthin)
   lit   = zero(Int64)
-  r     = Array{Float64,2}(undef, nlogs, 6 + 2*nep)
+  r     = Array{Float64,2}(undef, nlogs, 5 + 2*nep)
   treev = Vector{sTfbd}(undef, nlogs)     # make tree vector
 
   function check_pr(pupi::Int64, i::Int64)
@@ -454,7 +454,7 @@ function mcmc_cobd(Ξ       ::Vector{sTfbd},
   end
 
   open(ofile*".log", "w") do of
-    write(of, "iteration\tlikelihood\tprior\tlambda\tmu\tdiv\tns\tne\t"*join(["psi"*(isone(nep) ? "" : string("_",i)) for i in 1:nep], "\t")*"\t"*join(["omega"*(isone(nep) ? "" : string("_",i)) for i in 1:nep], "\t")*"\n")
+    write(of, "iteration\tlikelihood\tprior\tlambda\tmu\t"*join(["psi"*(isone(nep) ? "" : string("_",i)) for i in 1:nep], "\t")*"\t"*join(["omega"*(isone(nep) ? "" : string("_",i)) for i in 1:nep], "\t")*"\n")
     flush(of)
 
     open(ofile*".insane", "w") do tf
@@ -528,10 +528,10 @@ function mcmc_cobd(Ξ       ::Vector{sTfbd},
               r[lit,4] = λc
               r[lit,5] = μc
               @turbo for i in Base.OneTo(nep)
-                r[lit,6 + i] = ψc[i]
+                r[lit, 5 + i] = ψc[i]
               end
               @turbo for i in Base.OneTo(nep)
-                r[lit,6 + nep + i] = ωc[i]
+                r[lit, 5 + nep + i] = ωc[i]
               end
               treev[lit] = treec
             end

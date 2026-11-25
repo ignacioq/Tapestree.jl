@@ -1235,7 +1235,7 @@ end
 
 Return the number of bifurcation nodes for `tree`.
 """
-nnodesbifurcation(tree::T) where {T <: iTree} = _nnodesinternal(tree, 0)
+nnodesbifurcation(tree::T) where {T <: iTree} = _nnodesinternal(tree, 0.0)
 
 
 
@@ -2171,6 +2171,44 @@ function _eventimes!(tree::T,
 
   return nothing
 end
+
+
+
+
+"""
+    _eventimes!(tree::T,
+                     t   ::Float64,
+                     se  ::Array{Float64,1},
+                     ee  ::Array{Float64,1},
+                     fe  ::Array{Float64,1}) where {T <: iTf}
+
+Recursive structure that returns speciation, extinction and fossil event times.
+"""
+function _eventimes!(tree::T,
+                     t   ::Float64,
+                     se  ::Array{Float64,1},
+                     ee  ::Array{Float64,1},
+                     fe  ::Array{Float64,1}) where {T <: iTf}
+
+  et = e(tree)
+  tn = t - et
+
+  if def1(tree)
+    if def2(tree)
+      push!(se, tn)
+      _eventimes!(tree.d1, tn, se, ee, fe)
+      _eventimes!(tree.d2, tn, se, ee, fe)
+    else
+      push!(fe, tn)
+      _eventimes!(tree.d1, tn, se, ee, fe)
+    end
+  elseif isextinct(tree)
+    push!(ee, tn)
+  end
+
+  return nothing
+end
+
 
 
 
