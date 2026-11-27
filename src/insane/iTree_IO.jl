@@ -13,13 +13,17 @@ Created 07 07 2020
 
 
 """
-    read_newick(in_file::String; ix::OrdinalRange{Int64,Int64} = 0:0)
+    read_newick(file    ::String; 
+                ix      ::OrdinalRange{Int64,Int64} = 0:0,
+                polyedge::Float64                   = 1e-6)
 
-Reads a newick tree into `sT` from `in_file` at lines `ix`.
+Reads a newick tree into `sT` from `file` at lines `ix`.
 """
-function read_newick(in_file::String; ix::OrdinalRange{Int64,Int64} = 0:0)
+function read_newick(file    ::String; 
+                     ix      ::OrdinalRange{Int64,Int64} = 0:0,
+                     polyedge::Float64                   = 1e-6)
 
-  io = open(in_file, "r")
+  io = open(file, "r")
 
   iix = first(ix)
   lix = iszero(ix[1]) ? typemax(Int64) : last(ix)
@@ -38,7 +42,7 @@ function read_newick(in_file::String; ix::OrdinalRange{Int64,Int64} = 0:0)
       if onlyone(line, ';')
         ii += 1
         ii < iix && continue
-        push!(tv, _parse_newick(line))
+        push!(tv, _parse_newick(line, polyedge))
       else
         allsc = findall(';', line)
         pushfirst!(allsc, 0)
@@ -48,7 +52,7 @@ function read_newick(in_file::String; ix::OrdinalRange{Int64,Int64} = 0:0)
           ii < iix && continue
           if it === six
             push!(tv, 
-              _parse_newick(SubString(line, (allsc[i] + 1),(allsc[i+1]))))
+              _parse_newick(SubString(line, (allsc[i] + 1),(allsc[i+1])), polyedge))
             it = 0
           end
           ii >= lix && break
@@ -75,20 +79,21 @@ end
 
 
 """
-    read_newick(in_file::String,
-                fossil ::Bool;
-                ix     ::OrdinalRange{Int64,Int64} = 0:0,
-                ne     ::Float64                   = accer)
+    read_newick(file    ::String, 
+                fossil  ::Bool;
+                ix      ::OrdinalRange{Int64,Int64} = 0:0,
+                ne      ::Float64                   = AERR,
+                polyedge::Float64                   = 1e-6)
 
-Reads a newick tree into `sTf` from `in_file` at lines `ix`.
+Reads a newick tree into `sTf` from `file` at lines `ix`.
 """
-function read_newick(in_file::String, 
-                     fossil ::Bool;
-                     ix     ::OrdinalRange{Int64,Int64} = 0:0,
-                     ne     ::Float64                   = AERR)
+function read_newick(file    ::String, 
+                     fossil  ::Bool;
+                     ix      ::OrdinalRange{Int64,Int64} = 0:0,
+                     ne      ::Float64                   = AERR,
+                     polyedge::Float64                   = 1e-6)
 
-  io = open(in_file)
-
+  io  = open(file)
   iix = first(ix)
   lix = iszero(iix) ? typemax(Int64) : last(ix)
   six = step(ix)
@@ -106,7 +111,7 @@ function read_newick(in_file::String,
       if onlyone(line, ';')
         ii += 1
         ii < iix && continue
-        push!(tv, _parse_newick(line, ne))
+        push!(tv, _parse_newick(line, ne, polyedge))
       else
         allsc = findall(';', line)
         pushfirst!(allsc, 0)
@@ -116,7 +121,7 @@ function read_newick(in_file::String,
           ii < iix && continue
           if it === six
             push!(tv, 
-              _parse_newick(SubString(line, (allsc[i] + 1), (allsc[i+1])), ne))
+              _parse_newick(SubString(line, (allsc[i] + 1), (allsc[i+1])), ne, polyedge))
             it = 0
           end
           ii >= lix && break
@@ -143,12 +148,12 @@ end
 
 
 """
-    _parse_newick(in_file::AbstractString)
+    _parse_newick(file::AbstractString)
 
-Reads a newick tree into `sT` from `in_file`.
+Reads a newick tree into `sT` from `file`.
 """
-function _parse_newick(s::AbstractString) 
-  tree, i = _from_string(s, 1, sT_label)
+function _parse_newick(s::AbstractString, pe::Float64) 
+  tree, i = _from_string(s, 1, sT_label, pe)
   return tree
 end
 
@@ -159,10 +164,10 @@ end
     _parse_newick(s::AbstractString, ne::Float64)
 
 Reads a newick tree into `sT` if fossil is false and `sTf` if fossil
-is true from `in_file`.
+is true from `file`.
 """
-function _parse_newick(s::AbstractString, ne::Float64)
-  tree, i = _from_string(s, 1, sTf_label)
+function _parse_newick(s::AbstractString, ne::Float64, pe::Float64)
+  tree, i = _from_string(s, 1, sTf_label, pe)
   fossilizepasttips!(tree, ne)
 
   return tree
@@ -172,23 +177,23 @@ end
 
 
 """
-    _from_string(s::AbstractString, ::Type{T}) where {T <: sT}
+    _from_string(s::AbstractString, i::Int64, ::Type{T}, pe::Float64) where {T <: sT}
 
 Returns a tree of type `T` from newick string.
 """
-function _from_string(s::AbstractString, i::Int64, ::Type{T}) where {T <: sT}
+function _from_string(s::AbstractString, i::Int64, ::Type{T}, pe::Float64) where {T <: sT}
 
   @inbounds begin
 
     in1 = in2 = false
 
     if s[i] === '('
-      sd1, i = _from_string(s, i + 1, T)
+      sd1, i = _from_string(s, i + 1, T, pe)
       in1 = true
     end
 
     if s[i] === ','
-      sd2, i = _from_string(s, i + 1, T)
+      sd2, i = _from_string(s, i + 1, T, pe)
       in2 = true
     end
 
@@ -217,9 +222,27 @@ function _from_string(s::AbstractString, i::Int64, ::Type{T}) where {T <: sT}
     if in1
       if in2
         if e(sd1) === 0.0
-          tree = T(sd2, parse(Float64, SubString(s, i1+1, i2-1)), label(sd1))
+          l = label(sd1)
+          if l === ""
+            @warn "Polytomies are not allowed: setting zero branches to $pe"
+            sete!(sd1, pe)
+            tree = T(sd1, sd2, 
+                   parse(Float64, SubString(s, i1+1, i2-1)), 
+                   SubString(s, i+1, i1-1))
+          else
+            tree = T(sd2, parse(Float64, SubString(s, i1+1, i2-1)), l)
+          end
         elseif e(sd2) === 0.0
-          tree = T(sd1, parse(Float64, SubString(s, i1+1, i2-1)), label(sd2))
+          l = label(sd2)
+          if l === ""
+            @warn "Polytomies are not allowed: setting zero branches to $pe"
+            sete!(sd2, pe)
+            tree = T(sd1, sd2, 
+                   parse(Float64, SubString(s, i1+1, i2-1)), 
+                   SubString(s, i+1, i1-1))
+          else
+            tree = T(sd1, parse(Float64, SubString(s, i1+1, i2-1)), l)
+          end
         else
           tree = T(sd1, sd2, 
                    parse(Float64, SubString(s, i1+1, i2-1)), 
