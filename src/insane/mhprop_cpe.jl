@@ -143,7 +143,7 @@ function _update_node!(tree::sTpe,
     if !isfix(tree)
       ll, sσa = _update_tip!(tree, NaN, NaN, σa, ll, sσa)
     else
-      if ter && isnan(xavg)
+      if ter && (isnan(xavg) || xstd > 0.0)
         ll, sσa = _update_tip!(tree, xavg, xstd, σa, ll, sσa)
       end
     end
@@ -172,8 +172,9 @@ function _update_tip!(tree::sTpe,
                       ll  ::Float64, 
                       sσa ::Float64)
 
-  xa, xfc = xi(tree), xf(tree)
-  ei = e(tree)
+  xa  = xi(tree)
+  xfc = xf(tree)
+  ei  = e(tree)
 
   # trait proposal
   xfp = NaN

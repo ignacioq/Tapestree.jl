@@ -35,6 +35,8 @@ function _stem_update!(ξi ::sTfpe,
 
   # sample mrca
   xp   = rnorm(xfi - α*ei, eσ)
+
+  # quanta updates
   ll  += lrdnorm_bm_x(xp, xc - α*ei, xfi, eσ)
   dα  += xc - xp
   sσa += ((xfi - xp - α*ei)^2 - (xfi - xc - α*ei)^2)/(2.0*ei)
@@ -47,34 +49,42 @@ end
 
 
 """
-    _fstem_update!(ξi  ::sTfpe,
-                   ξ1  ::sTfpe,
-                   α   ::Float64,
-                   σa  ::Float64,
-                   ll  ::Float64,
-                   dα  ::Float64,
-                   sσa ::Float64,
-                   ifxi::Bool)
+    _fstem_update!(ξi ::sTfpe,
+                   ξ1 ::sTfpe,
+                   xav::Float64,
+                   xsd::Float64,
+                   α  ::Float64,
+                   σa ::Float64,
+                   ll ::Float64,
+                   dα ::Float64,
+                   sσa::Float64)
 
 Perform punkeek stem fossil update.
 """
-function _fstem_update!(ξi  ::sTfpe,
-                        ξ1  ::sTfpe,
-                        α   ::Float64,
-                        σa  ::Float64,
-                        ll  ::Float64,
-                        dα  ::Float64,
-                        sσa ::Float64)
+function _fstem_update!(ξi ::sTfpe,
+                        ξ1 ::sTfpe,
+                        xav::Float64,
+                        xsd::Float64,
+                        α  ::Float64,
+                        σa ::Float64,
+                        ll ::Float64,
+                        dα ::Float64,
+                        sσa::Float64)
   e1  = e(ξ1)
   xc  = xi(ξi)
   xf1 = xf(ξ1)
   eσ  = σa*sqrt(e1)
 
   # sample mrca
-  xp   = rnorm(xf1 - α*e1, eσ)
+  if xsd > 0.0
+    xp = duoprop(xav, xf1 - α*e1, xsd^2, eσ^2)
+  else
+    xp = rnorm(xf1 - α*e1, eσ)
+  end
+
+  # quanta updates
   ll  += lrdnorm_bm_x(xp, xc, xf1 - α*e1, eσ)
   dα  += xc - xp
-
   sσa += 0.5*((xf1 - xp - α*e1)^2 - (xf1 - xc - α*e1)^2)/e1
   setxi!(ξi, xp)
   setxf!(ξi, xp)
@@ -183,8 +193,8 @@ end
 Perform punkeek node updates.
 """
 function _update_node!(tree::sTfpe,
-                       xavg::Float64,
-                       xstd::Float64,
+                       xav ::Float64,
+                       xst ::Float64,
                        α   ::Float64,
                        σa  ::Float64,
                        σk  ::Float64,
@@ -199,22 +209,22 @@ function _update_node!(tree::sTfpe,
       ll, dα, sσa, sσk = _update_quartet!(tree, α, σa, σk, ll, dα, sσa, sσk)
 
       ll, dα, sσa, sσk = 
-        _update_node!(tree.d1, xavg, xstd, α, σa, σk, ll, dα, sσa, sσk, ter)
+        _update_node!(tree.d1, xav, xst, α, σa, σk, ll, dα, sσa, sσk, ter)
       ll, dα, sσa, sσk = 
-        _update_node!(tree.d2, xavg, xstd, α, σa, σk, ll, dα, sσa, sσk, ter)
+        _update_node!(tree.d2, xav, xst, α, σa, σk, ll, dα, sσa, sσk, ter)
     else
-      if xstd > 0.0
-        ll, sσa = _update_duo!(tree, xavg, xstd, α, σa, ll, sσa)
+      if xst > 0.0
+        ll, sσa = _update_duo!(tree, xav, xst, α, σa, ll, sσa)
       end
       ll, dα, sσa, sσk = 
-        _update_node!(tree.d1, xavg, xstd, α, σa, σk, ll, dα, sσa, sσk, ter)
+        _update_node!(tree.d1, xav, xst, α, σa, σk, ll, dα, sσa, sσk, ter)
     end
   else
     if !isfix(tree)
       ll, dα, sσa = _update_tip!(tree, NaN, NaN, α, σa, ll, dα, sσa)
     else
-      if ter && isnan(xavg)
-        ll, dα, sσa = _update_tip!(tree, xavg, xstd, α, σa, ll, dα, sσa)
+      if ter && (isnan(xav) || xst > 0.0)
+        ll, dα, sσa = _update_tip!(tree, xav, xst, α, σa, ll, dα, sσa)
       end
     end
   end
@@ -237,8 +247,8 @@ end
 Perform punkeek tip updates.
 """
 function _update_tip!(tree::sTfpe,
-                      xavg::Float64,
-                      xstd::Float64,
+                      xav::Float64,
+                      xsd::Float64,
                       α   ::Float64,
                       σa  ::Float64, 
                       ll  ::Float64, 
@@ -251,8 +261,8 @@ function _update_tip!(tree::sTfpe,
 
   # trait proposal
   xfp = NaN
-  if xstd > 0.0
-    xfp = duoprop(xavg, xa + α*ei, xstd^2, ei*σa^2)
+  if xsd > 0.0
+    xfp = duoprop(xav, xa + α*ei, xsd^2, ei*σa^2)
   else
     xfp = rnorm(xa + α*ei, sqrt(ei)*σa)
   end
@@ -271,8 +281,8 @@ end
 
 """
     _update_duo!(ξi ::sTfpe,
-                 xavg::Float64,
-                 xstd::Float64,
+                 xav::Float64,
+                 xsd::Float64,
                  α  ::Float64,
                  σa ::Float64,
                  ll ::Float64,
@@ -281,14 +291,14 @@ end
 Make a punkeek dup proposal.
 """
 function _update_duo!(ξi ::sTfpe,
-                      xavg::Float64,
-                      xstd::Float64,
+                      xav::Float64,
+                      xsd::Float64,
                       α  ::Float64,
                       σa ::Float64,
                       ll ::Float64,
                       sσa::Float64)
 
-  ll, sσa = _update_duo!(ξi, ξi.d1, xavg, xstd, α, σa, ll, sσa)
+  ll, sσa = _update_duo!(ξi, ξi.d1, xav, xsd, α, σa, ll, sσa)
 
   return ll, sσa
 end
@@ -298,36 +308,36 @@ end
 
 
 """
-    _update_duo!(ξi  ::sTfpe,
-                 ξ1  ::sTfpe,
-                 xavg::Float64,
-                 xstd::Float64,
-                 α   ::Float64,
-                 σa  ::Float64,
-                 ll  ::Float64,
-                 sσa ::Float64)
+    _update_duo!(ξi ::sTfpe,
+                 ξ1 ::sTfpe,
+                 xav::Float64,
+                 xst::Float64,
+                 α  ::Float64,
+                 σa ::Float64,
+                 ll ::Float64,
+                 sσa::Float64)
 
 Perform punkeek update for duo node.
 """
-function _update_duo!(ξi  ::sTfpe,
-                      ξ1  ::sTfpe,
-                      xavg::Float64,
-                      xstd::Float64,
-                      α   ::Float64,
-                      σa  ::Float64,
-                      ll  ::Float64,
-                      sσa ::Float64)
+function _update_duo!(ξi ::sTfpe,
+                      ξ1 ::sTfpe,
+                      xav::Float64,
+                      xsd::Float64,
+                      α  ::Float64,
+                      σa ::Float64,
+                      ll ::Float64,
+                      sσa::Float64)
 
   σa2 = σa^2
-  xa = xi(ξi); xic =  xf(ξi); x1 = xf(ξ1)
+  xa = xi(ξi); xic = xf(ξi); x1 = xf(ξ1)
   ei = e(ξi); e1 = e(ξ1)
 
   # sample
   xip = NaN
-  if xstd > 0.0
-    xip = trioprop(xavg, xa + α*ei, x1 - α*e1, xstd^2, ei*σa2, e1*σa2)
+  if xsd > 0.0
+    xip = trioprop(xav, xa + α*ei, x1 - α*e1, xsd^2, ei*σa2, e1*σa2)
   else
-    xip = duoprop(       xa + α*ei, x1 - α*e1,         ei*σa2, e1*σa2)
+    xip = duoprop(      xa + α*ei, x1 - α*e1,        ei*σa2, e1*σa2)
   end
 
   ## update trackers

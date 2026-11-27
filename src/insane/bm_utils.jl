@@ -595,12 +595,11 @@ end
 
 Proposal for a duo of Gaussians.
 """
-function duoprop(x1::Float64,
-                 x2::Float64,
-                 t1::Float64,
-                 t2::Float64,
-                 σ  ::Float64)
-
+@inline function duoprop(x1::Float64,
+                         x2::Float64,
+                         t1::Float64,
+                         t2::Float64,
+                         σ  ::Float64)
   it = 1.0/(t1 + t2)
   return rnorm((t2*x1 + t1*x2) * it, sqrt(t1*t2*it)*σ)
 end
@@ -619,14 +618,13 @@ end
 
 Proposal for a trio of Gaussians.
 """
-function trioprop(xp::Float64,
-                  x1::Float64,
-                  x2::Float64,
-                  tp::Float64,
-                  t1::Float64,
-                  t2::Float64,
-                  σ ::Float64)
-
+@inline function trioprop(xp::Float64,
+                          x1::Float64,
+                          x2::Float64,
+                          tp::Float64,
+                          t1::Float64,
+                          t2::Float64,
+                          σ ::Float64)
     t = 1.0/(1.0/tp + 1.0/t1 + 1.0/t2)
     return rnorm((xp/tp + x1/t1 + x2/t2)*t, sqrt(t)*σ)
 end
@@ -638,19 +636,16 @@ end
     trioprop(xp::Float64,
              x1::Float64,
              x2::Float64,
-             tp::Float64,
-             t1::Float64,
-             t2::Float64,
              σ ::Float64)
 
 Proposal for a trio of Gaussians.
 """
-function trioprop(xp::Float64,
-                  x1::Float64,
-                  x2::Float64,
-                  σ ::Float64)
-    return rnorm((xp + x1 + x2)*0.333333333333333333333333333333333333,
-                 0.577350269189625731058868041145615279674530029296875*σ)
+@inline function trioprop(xp::Float64,
+                          x1::Float64,
+                          x2::Float64,
+                          σ ::Float64)
+  return rnorm((xp + x1 + x2)*0.333333333333333333333333333333333333,
+               0.577350269189625731058868041145615279674530029296875*σ)
 end
 
 

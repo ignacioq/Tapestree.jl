@@ -520,7 +520,6 @@ function mcmc_cfpe(Ξ       ::Vector{sTfpe},
             # α proposal
             elseif p === 4
 
-
               llc, prc, αc, sσa = 
                 update_α!(αc, σac, sum(L), dα, llc, prc, sσa, α_prior)
 
@@ -671,8 +670,10 @@ function update_x!(bix::Int64,
   if root && iszero(e(ξi))
     #if stem fossil
     if isfossil(bi)
-      if !ifx(bi)
-        ll, dα, sσa = _fstem_update!(ξi, ξ1, α, σa, ll, dα, sσa)
+      xav = xavg(bi)
+      xsd = xstd(bi)
+      if isnan(xav) || xsd > 0.0
+        ll, dα, sσa = _fstem_update!(ξi, ξ1, xav, xsd, α, σa, ll, dα, sσa)
       end
     else
       # if crown
@@ -695,9 +696,10 @@ function update_x!(bix::Int64,
     isd = iszero(i2)
     # if duo
     if isd
-      xavi = xavg(bi)
-      if isnan(xavi)
-         ll, sσa = _update_duo!(lξi, ξ1, xavi, xstd(bi), α, σa, ll, sσa)
+      xav = xavg(bi)
+      xsd = xstd(bi)
+      if isnan(xav) || xsd > 0.0
+         ll, sσa = _update_duo!(lξi, ξ1, xav, xsd, α, σa, ll, sσa)
       end
     # if triad
     else
@@ -787,10 +789,8 @@ function update_fs!(bix ::Int64,
    # if non-bifurcating branch
   if iszero(d2(bi))
 
-    xav = NaN; xsd = NaN
-    if !isnothing(xavg(bi))
-      xav= xavg(bi); xsd = xstd(bi)
-    end
+    xav = xavg(bi)
+    xsd = xstd(bi)
 
     # if terminal branch
     if iszero(d1(bi))
@@ -813,7 +813,8 @@ function update_fs!(bix ::Int64,
       end
 
     # if mid (fossil or not) branch
-    else
+    elseif e(bi) > 0.0
+
       ξp, llr, dαr, sσar = 
         fsbi_m(bi, xav, xsd, ξc, Ξ[d1(bi)], λ, μ, ψ, α, σa, σk, ψts, ixi, ixf, 
           xis, xfs, es, pv)
@@ -911,6 +912,8 @@ function fsbi_f(bi ::iBffs,
   iρi = (1.0 - ρi(bi))        # inverse branch sampling fraction
   acr = - Float64(nac) * (iszero(iρi) ? 0.0 : log(iρi))
 
+  nta = na
+
   # if fixed node
   if ifx(bi)
 
@@ -957,6 +960,7 @@ function fsbi_f(bi ::iBffs,
 
         llr = (na - nac)*(iszero(iρi) ? 0.0 : log(iρi))
         setni!(bi, na)       # set new ni
+        setnt!(bi, nta)      # set new nat
 
         return t0, llr
       end
@@ -1362,7 +1366,7 @@ end
             ξ1 ::sTfpe,
             ei ::Float64,
             xav::Float64,
-            xst::Float64,
+            xsd::Float64,
             acr::Float64,
             xfs::Vector{Float64},
             α  ::Float64,
@@ -1377,7 +1381,7 @@ function wfix_ff(ξi ::sTfpe,
                  ξ1 ::sTfpe,
                  ei ::Float64,
                  xav::Float64,
-                 xst::Float64,
+                 xsd::Float64,
                  acr::Float64,
                  xfs::Vector{Float64},
                  α  ::Float64,
@@ -1393,7 +1397,7 @@ function wfix_ff(ξi ::sTfpe,
   empty!(pv)
   sp = 0.0
   for xfi in xfs
-    p   = duodnorm(xfi, xav, xm, xst^2, e1σ2a)
+    p   = duodnorm(xfi, xav, xm, xsd^2, e1σ2a)
     push!(pv, p)
     sp += p
   end
@@ -1411,7 +1415,7 @@ function wfix_ff(ξi ::sTfpe,
 
   sc = 0.0
   for xfi in xfs
-    sc += duodnorm(xfi, xav, xm, xst^2, e1σ2a)
+    sc += duodnorm(xfi, xav, xm, xsd^2, e1σ2a)
   end
 
   # likelihoods ratio and acceptance

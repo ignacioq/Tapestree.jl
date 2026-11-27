@@ -459,16 +459,16 @@ function makeiBf!(tree::sT,
     ρi  = iψ ? 1.0 : get(tρ, lab, 1.0)
     te  = ts - el
     te  = (!iψ && isapprox(te, 0.0, atol = AERR)) ? 0.0 : te
-    xi  = get(xav, lab, nothing)
+    xi  = get(xav, lab, NaN)
     si  = get(xst, lab, 0.0)
-    ifx = !isnothing(xi)
+    ifx = !isnan(xi)
+    push!(idv, 
+      iBffs(el, 0, 0, 0, ts, te, iψ, false, ρi, Int64(!iψ), 1, NaN, ifx, xi, si)
+      )
     if !ifx
       mn = isempty(xr) ? 0.0 : mean(xr)
       xi = randn()*0.1 + mn
     end
-    push!(idv, 
-      iBffs(el, 0, 0, 0, ts, te, iψ, false, ρi, Int64(!iψ), 1, NaN, ifx, xi, si)
-      )
     push!(xr, xi)
     push!(n2v, 0)
 
@@ -483,13 +483,12 @@ function makeiBf!(tree::sT,
 
     # Check if fixed
     lab = label(tree)
-    xi  = get(xav, lab, nothing)
+    xi  = get(xav, lab, NaN)
     si  = get(xst, lab, 0.0)
-    ifx = !isnothing(xi)
-    xi  = ifx ? xi : x1
-
+    ifx = !isnan(xi)
     push!(idv, 
       iBffs(el, 0, 1, 0, ts, te, true, false, ρi, 0, 1, NaN, ifx, xi, si))
+    xi  = ifx ? xi : x1
     push!(xr, xi)
     push!(sc, 0.0)
     push!(n2v, 2*n + nm)

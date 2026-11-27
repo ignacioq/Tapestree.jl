@@ -884,7 +884,8 @@ function wfix_m(ξi ::sTpe,
                 pv ::Vector{Float64})
 
   # select best from proposal
-  xf1, sre1σa = xf(ξ1), sqrt(e(ξ1))*σa
+  xf1    = xf(ξ1) 
+  sre1σa = sqrt(e(ξ1))*σa
 
   empty!(pv)
   sp = 0.0
