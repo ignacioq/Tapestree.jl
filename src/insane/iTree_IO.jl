@@ -47,18 +47,17 @@ function read_newick(file    ::String;
         sci = 1
         scf = findnext(';', line, sci)
 
-        while !isnothing(scf)
+        while ii < lix && !isnothing(scf)
           ii += 1
-          ii < iix && continue
-          if it === six
+          if it === six && ii >= iix
             push!(tv, 
               _parse_newick(SubString(line, sci, scf), polyedge))
             it = 0
           end
-          ii >= lix && break
-          it += 1
           sci = scf + 1
           scf = findnext(';', line, sci)
+          ii < iix && continue
+          it += 1
         end
       end
       it = 0
@@ -118,18 +117,17 @@ function read_newick(file    ::String,
         sci = 1
         scf = findnext(';', line, sci)
 
-        while !isnothing(scf)
+        while ii < lix && !isnothing(scf)
           ii += 1
-          ii < iix && continue
-          if it === six
+          if it === six && ii >= iix
             push!(tv, 
               _parse_newick(SubString(line, sci, scf), ne, polyedge))
             it = 0
           end
-          ii >= lix && break
-          it += 1
           sci = scf + 1
           scf = findnext(';', line, sci)
+          ii < iix && continue
+          it += 1
         end
       end
       it = 0
