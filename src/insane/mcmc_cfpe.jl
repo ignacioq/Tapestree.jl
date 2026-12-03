@@ -560,6 +560,8 @@ function mcmc_cfpe(Ξ       ::Vector{sTfpe},
               llc, dα, sσa, sσk = 
                 update_x!(bix, Ξ, idf, αc, σac, σkc, llc, dα, sσa, sσk)
 
+              ll1 = llc
+
               # llci = llik_cfpe(Ξ, idf, λc, μc, ψc, αc, σac, σkc, nnodesbifurcation(idf), ψ_epoch, f_epoch, bst, eixi) - rmλ * log(λc) + log(mc) + prob_ρ(idf)
               # if !isapprox(llci, llc, atol = 1e-6)
               #   @show llci, llc, it, p
@@ -856,7 +858,7 @@ end
 """
     fsbi_f(bi ::iBffs,
            xav::Float64,
-           xst::Float64,
+           xsd::Float64,
            ξi ::sTfpe,
            λ  ::Float64,
            μ  ::Float64,
@@ -875,7 +877,7 @@ Forward simulation for **fossil** terminal branch.
 """
 function fsbi_f(bi ::iBffs,
                 xav::Float64,
-                xst::Float64,
+                xsd::Float64,
                 ξi ::sTfpe,
                 λ  ::Float64,
                 μ  ::Float64,
@@ -919,8 +921,8 @@ function fsbi_f(bi ::iBffs,
 
     # propose trait value (if no uncertainty, then xp = xav)
     xp = xav
-    if xst > 0.0
-      xp = rnorm(xav, xst)
+    if xsd > 0.0
+      xp = rnorm(xav, xsd)
     end
 
     wt, acr, xp = wfix_ff(ξi, e(bi), xp, acr, xis, es, α, σa, na, pv)
@@ -1179,6 +1181,9 @@ function wfix_t(ξi ::sTfpe,
   sc = 0.0
   for i in Base.OneTo(nac)
     eii = es[i]
+    """
+    here: shuld it be xic? or, rather, it is not xav!
+    """
     sc += dnorm(xav, xis[i] + α*eii, sqrt(eii)*σa)
   end
 

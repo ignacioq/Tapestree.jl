@@ -692,13 +692,13 @@ function fsbi_t(bi ::iBffs,
   # if fix node
   if ifx(bi)
 
-    # propose trait value (if no uncertainty, then xp = xav)
-    xp = xav
+    # with uncertainty
     if xsd > 0.0
-      xp = rnorm(xav, xsd)
+      wt, acr, xp = wfix_t(ξi, e(bi), xav, xsd, 0.0, xfs, σa, na, pv)
+    # without uncertainty
+    else
+      wt, acr, xp = wfix_t(ξi, e(bi), xav, 0.0, xis, es, σa, na, pv)
     end
-
-    wt, acr = wfix_t(ξi, e(bi), xp, 0.0, xis, es, σa, na, pv)
 
     if lU < acr + llr
 
@@ -725,6 +725,62 @@ function fsbi_t(bi ::iBffs,
   return t0, NaN
 end
 
+
+
+
+"""
+    wfix_t(ξi ::sTpe,
+           ei ::Float64,
+           xav::Float64,
+           xsd::Float64,
+           acr::Float64,
+           xfs::Vector{Float64},
+           σa ::Float64,
+           na ::Int64,
+           pv ::Vector{Float64})
+
+Choose most likely simulated lineage to fix with respect to the
+trait value **with uncertainty** of terminal branches.
+"""
+function wfix_t(ξi ::sTpe,
+                ei ::Float64,
+                xav::Float64,
+                xsd::Float64,
+                acr::Float64,
+                xfs::Vector{Float64},
+                σa ::Float64,
+                na ::Int64,
+                pv ::Vector{Float64})
+
+  # sample from proposal
+  empty!(pv)
+  wt = 0; sp = 0.0
+  for xfi in xfs
+    p = dnorm(xfi, xav, xsd)
+    push!(pv, p)
+    sp += p
+  end
+
+  if iszero(sp)
+    return 0, NaN, NaN
+  end
+
+  wt = _samplefast(pv, sp, na)
+  xp = xfs[wt]
+
+  # extract current `xfs` and estimate ratio
+  empty!(xfs)
+  _xfatt!(ξi, ei, xfs, 0.0)
+
+  sc = 0.0
+  for xfi in xfs
+    sc += dnorm(xfi, xav, xsd)
+  end
+
+  acr += log(sp/sc)
+
+  return wt, acr, xp
+end
 
 
 
@@ -763,7 +819,7 @@ function wfix_t(ξi ::sTpe,
   end
 
   if iszero(sp)
-    return 0, NaN
+    return 0, NaN, NaN
   end
 
   wt = _samplefast(pv, sp, na)
@@ -771,7 +827,7 @@ function wfix_t(ξi ::sTpe,
   # extract current `xis` and estimate ratio
   empty!(xis)
   empty!(es)
-  nac, xic = _xatt!(ξi, ei, xis, es, 0.0, 0, NaN)
+  nac = _xiatt!(ξi, ei, xis, es, 0.0, 0)
 
   sc = 0.0
   for i in Base.OneTo(nac)
@@ -780,7 +836,7 @@ function wfix_t(ξi ::sTpe,
 
   acr += log(sp/sc)
 
-  return wt, acr
+  return wt, acr, xav
 end
 
 

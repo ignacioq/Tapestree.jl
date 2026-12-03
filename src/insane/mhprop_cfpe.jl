@@ -179,8 +179,8 @@ end
 
 """
     _update_node!(tree::sTfpe,
-                  xavg::Float64,
-                  xstd::Float64,
+                  xav::Float64,
+                  xsd::Float64,
                   α   ::Float64,
                   σa  ::Float64,
                   σk  ::Float64,
@@ -194,7 +194,7 @@ Perform punkeek node updates.
 """
 function _update_node!(tree::sTfpe,
                        xav ::Float64,
-                       xst ::Float64,
+                       xsd ::Float64,
                        α   ::Float64,
                        σa  ::Float64,
                        σk  ::Float64,
@@ -209,22 +209,22 @@ function _update_node!(tree::sTfpe,
       ll, dα, sσa, sσk = _update_quartet!(tree, α, σa, σk, ll, dα, sσa, sσk)
 
       ll, dα, sσa, sσk = 
-        _update_node!(tree.d1, xav, xst, α, σa, σk, ll, dα, sσa, sσk, ter)
+        _update_node!(tree.d1, xav, xsd, α, σa, σk, ll, dα, sσa, sσk, ter)
       ll, dα, sσa, sσk = 
-        _update_node!(tree.d2, xav, xst, α, σa, σk, ll, dα, sσa, sσk, ter)
+        _update_node!(tree.d2, xav, xsd, α, σa, σk, ll, dα, sσa, sσk, ter)
     else
-      if xst > 0.0
-        ll, sσa = _update_duo!(tree, xav, xst, α, σa, ll, sσa)
+      if xsd > 0.0
+        ll, sσa = _update_duo!(tree, xav, xsd, α, σa, ll, sσa)
       end
       ll, dα, sσa, sσk = 
-        _update_node!(tree.d1, xav, xst, α, σa, σk, ll, dα, sσa, sσk, ter)
+        _update_node!(tree.d1, xav, xsd, α, σa, σk, ll, dα, sσa, sσk, ter)
     end
   else
     if !isfix(tree)
       ll, dα, sσa = _update_tip!(tree, NaN, NaN, α, σa, ll, dα, sσa)
     else
-      if ter && (isnan(xav) || xst > 0.0)
-        ll, dα, sσa = _update_tip!(tree, xav, xst, α, σa, ll, dα, sσa)
+      if ter && (isnan(xav) || xsd > 0.0)
+        ll, dα, sσa = _update_tip!(tree, xav, xsd, α, σa, ll, dα, sσa)
       end
     end
   end
@@ -236,8 +236,8 @@ end
 
 """
     _update_tip!(tree::sTfpe,
-                 xavg::Float64,
-                 xstd::Float64,
+                 xav::Float64,
+                 xsd::Float64,
                  α   ::Float64,
                  σa  ::Float64, 
                  ll  ::Float64, 
@@ -311,7 +311,7 @@ end
     _update_duo!(ξi ::sTfpe,
                  ξ1 ::sTfpe,
                  xav::Float64,
-                 xst::Float64,
+                 xsd::Float64,
                  α  ::Float64,
                  σa ::Float64,
                  ll ::Float64,

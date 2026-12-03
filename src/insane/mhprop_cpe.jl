@@ -113,8 +113,8 @@ end
 
 """
     _update_node!(tree::sTpe,
-                  xavg::Float64,
-                  xstd::Float64,
+                  xav::Float64,
+                  xsd::Float64,
                   σa  ::Float64,
                   σk  ::Float64,
                   ll  ::Float64,
@@ -124,8 +124,8 @@ end
 Perform punkeek internal node updates.
 """
 function _update_node!(tree::sTpe,
-                       xavg::Float64,
-                       xstd::Float64,
+                       xav::Float64,
+                       xsd::Float64,
                        σa  ::Float64,
                        σk  ::Float64,
                        ll  ::Float64,
@@ -136,15 +136,15 @@ function _update_node!(tree::sTpe,
     ll, sσa, sσk = _update_quartet!(tree, σa, σk, ll, sσa, sσk)
 
     ll, sσa, sσk = 
-      _update_node!(tree.d1, xavg, xstd, σa, σk, ll, sσa, sσk, ter)
+      _update_node!(tree.d1, xav, xsd, σa, σk, ll, sσa, sσk, ter)
     ll, sσa, sσk = 
-      _update_node!(tree.d2, xavg, xstd, σa, σk, ll, sσa, sσk, ter)
+      _update_node!(tree.d2, xav, xsd, σa, σk, ll, sσa, sσk, ter)
   else
     if !isfix(tree)
       ll, sσa = _update_tip!(tree, NaN, NaN, σa, ll, sσa)
     else
-      if ter && (isnan(xavg) || xstd > 0.0)
-        ll, sσa = _update_tip!(tree, xavg, xstd, σa, ll, sσa)
+      if ter && (isnan(xav) || xsd > 0.0)
+        ll, sσa = _update_tip!(tree, xav, xsd, σa, ll, sσa)
       end
     end
   end
@@ -166,8 +166,8 @@ end
 Perform punkeek tip updates.
 """
 function _update_tip!(tree::sTpe,
-                      xavg::Float64,
-                      xstd::Float64,
+                      xav::Float64,
+                      xsd::Float64,
                       σa  ::Float64, 
                       ll  ::Float64, 
                       sσa ::Float64)
@@ -178,8 +178,8 @@ function _update_tip!(tree::sTpe,
 
   # trait proposal
   xfp = NaN
-  if xstd > 0.0
-    xfp = duoprop(xavg, xa, xstd^2, ei*σa^2)
+  if xsd > 0.0
+    xfp = duoprop(xav, xa, xsd^2, ei*σa^2)
   else
     xfp = rnorm(xa, sqrt(ei)*σa)
   end

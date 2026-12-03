@@ -2604,7 +2604,7 @@ end
 
 
 """
-   _xatt!(tree::T,
+   _xiatt!(tree::T,
           c   ::Float64,
           xis ::Vector{Float64},
           es  ::Vector{Float64},
@@ -2615,36 +2615,61 @@ end
 
 Return initial traits and edge lengths for those alive at time `c` for `tree`.
 """
-function _xatt!(tree::T,
+function _xiatt!(tree::T,
                 c   ::Float64,
                 xis ::Vector{Float64},
                 es  ::Vector{Float64},
                 t   ::Float64,
-                na  ::Int64,
-                xic ::Float64) where {T <: Tpe}
+                na  ::Int64) where {T <: Tpe}
 
   et = e(tree)
 
   if (t + et) >= c - AERR
     na += 1
 
-    xii = xi(tree)
-    if isfix(tree)
-      xic = xii
-    end
+    push!(xis, xi(tree))
+    push!(es,  max(0.0, c - t))
 
-    push!(xis, xii)
-    push!(es, max(0.0, c - t))
-
-    return na, xic
+    return na
   elseif def1(tree)
-    na, xic = _xatt!(tree.d1, c, xis, es, t + et, na, xic)
+    na = _xiatt!(tree.d1, c, xis, es, t + et, na)
     if def2(tree)
-      na, xic = _xatt!(tree.d2, c, xis, es, t + et, na, xic)
+      na = _xiatt!(tree.d2, c, xis, es, t + et, na)
     end
   end
 
-  return na, xic
+  return na
+end
+
+
+
+"""
+   _xfatt!(tree::T,
+           c   ::Float64,
+           xfs ::Vector{Float64},
+           t   ::Float64) where {T <: Tpe}
+
+Return **final** traits and edge lengths for those alive at time `c` for `tree`.
+"""
+function _xfatt!(tree::T,
+                 c   ::Float64,
+                 xfs ::Vector{Float64},
+                 t   ::Float64) where {T <: Tpe}
+
+  et = e(tree)
+
+  if (t + et) >= c - AERR
+
+    push!(xfs, xf(tree))
+
+  elseif def1(tree)
+    _xfatt!(tree.d1, c, xfs, t + et)
+    if def2(tree)
+      _xfatt!(tree.d2, c, xfs, t + et)
+    end
+  end
+
+  return nothing
 end
 
 
