@@ -692,10 +692,10 @@ function fsbi_t(bi ::iBffs,
   # if fix node
   if ifx(bi)
 
-    # with uncertainty
+    # *with* uncertainty
     if xsd > 0.0
-      wt, acr, xp = wfix_t(ξi, e(bi), xav, xsd, 0.0, xfs, σa, na, pv)
-    # without uncertainty
+      wt, acr, xp = wfix_t(ξi, e(bi), xav, xsd, 0.0, xfs, na, pv)
+    # *without* uncertainty
     else
       wt, acr, xp = wfix_t(ξi, e(bi), xav, 0.0, xis, es, σa, na, pv)
     end
@@ -748,7 +748,6 @@ function wfix_t(ξi ::sTpe,
                 xsd::Float64,
                 acr::Float64,
                 xfs::Vector{Float64},
-                σa ::Float64,
                 na ::Int64,
                 pv ::Vector{Float64})
 

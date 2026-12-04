@@ -180,7 +180,7 @@ function insane_cfpe(tree    ::sTf_label,
 
   @info "running constant fossilised punctuated equilibria"
 
-  # adaptive phase
+  # burnin
   llc, prc, λc, μc, ψc, αc, σac, σkc, mc, ns, ne, nf, L, dα, sσa, sσk, nσs =
     mcmc_burn_cfpe(Ξ, idf, 
         λ_prior, μ_prior, ψ_prior, α_prior, σa_prior, σk_prior, 
@@ -803,7 +803,7 @@ function update_fs!(bix ::Int64,
           fsbi_f(bi, xav, xsd, ξc, λ, μ, ψ, α, σa, σk, ψts, 
             ixi, ixf, xis, xfs, es, pv)
 
-        # if not successful proposal, update extinct daughter
+        # if not successful fossil terminal proposal, update extinct daughter
         if !isfinite(llr)
           ξp, llr = fsbi_et(sTfpe_wofe(ξc), bi, λ, μ, ψ, α, σa, σk, ψts, ixf)
         end
@@ -919,13 +919,13 @@ function fsbi_f(bi ::iBffs,
   # if fixed node
   if ifx(bi)
 
-    # propose trait value (if no uncertainty, then xp = xav)
-    xp = xav
+    # *with* uncertainty
     if xsd > 0.0
-      xp = rnorm(xav, xsd)
+      wt, acr, xp = wfix_ff(ξi, e(bi), xav, xsd, acr, xfs, σa, na, pv)
+    # *without* uncertainty
+    else
+      wt, acr, xp = wfix_ff(ξi, e(bi), xav, acr, xis, es, α, σa, na, pv)
     end
-
-    wt, acr, xp = wfix_ff(ξi, e(bi), xp, acr, xis, es, α, σa, na, pv)
 
     if lU < acr
       if wt <= div(na,2)
@@ -937,7 +937,7 @@ function fsbi_f(bi ::iBffs,
   # if unfixed node
   else
     _fixrtip!(t0, na)
-    acr += log(na/nt(bi))
+    acr += log(Float64(nta)/Float64(nt(bi)))
   end
 
   if lU < acr
@@ -970,6 +970,62 @@ function fsbi_f(bi ::iBffs,
   end
 
   return t0, NaN
+end
+
+
+
+
+"""
+    wfix_ff(ξi ::sTfpe,
+            ei ::Float64,
+            xav::Float64,
+            xsd::Float64,
+            acr::Float64,
+            xfs::Vector{Float64},
+            na ::Int64,
+            pv ::Vector{Float64})
+
+Choose most likely simulated lineage to fix with respect to the
+trait value **with uncertainty** of **fossil branches**.
+"""
+function wfix_ff(ξi ::sTfpe,
+                 ei ::Float64,
+                 xav::Float64,
+                 xsd::Float64,
+                 acr::Float64,
+                 xfs::Vector{Float64},
+                 σa ::Float64,
+                 na ::Int64,
+                 pv ::Vector{Float64})
+
+  # sample from proposal
+  empty!(pv)
+  wt = 0; sp = 0.0
+  for xfi in xfs
+    p   = dnorm(xfi, xav, xsd)
+    push!(pv, p)
+    sp += p
+  end
+
+  if iszero(sp)
+    return 0, NaN, NaN
+  end
+
+  wt = _samplefast(pv, sp, na)
+  xp = xfs[wt]
+
+  # extract current `xis` and estimate ratio
+  empty!(xfs)
+  xc, shc = _xatt!(ξi, ei, σa, xfs, 0.0, NaN, false)
+
+  sc = 0.0
+  for xfi in xfs
+    sc += dnorm(xfi, xav, xsd)
+  end
+
+  acr += log(sp/sc)
+
+  return wt, acr, xp
 end
 
 
@@ -1020,7 +1076,7 @@ function wfix_ff(ξi ::sTfpe,
   # extract current `xis` and estimate ratio
   empty!(xis)
   empty!(es)
-  nac, xic = _xatt!(ξi, ei, xis, es, 0.0, 0, NaN)
+  nac = _xiatt!(ξi, ei, xis, es, 0.0, 0)
 
   sc = 0.0
   for i in Base.OneTo(nac)
@@ -1096,13 +1152,13 @@ function fsbi_t(bi ::iBffs,
   # if fix node
   if ifx(bi)
 
-    # propose trait value (if no uncertainty, then xp = xav)
-    xp = xav
+    # *with* uncertainty
     if xsd > 0.0
-      xp = rnorm(xav, xsd)
+      wt, acr, xp = wfix_t(ξi, e(bi), xav, xsd, 0.0, xfs, na, pv)
+    # *without* uncertainty
+    else
+      wt, acr, xp = wfix_t(ξi, e(bi), xav, 0.0, xis, es, α, σa, na, pv)
     end
-
-    wt, acr = wfix_t(ξi, e(bi), xp, 0.0, xis, es, α, σa, na, pv)
 
     if lU < acr + llr
 
@@ -1128,6 +1184,60 @@ function fsbi_t(bi ::iBffs,
   return t0, NaN
 end
 
+
+
+
+"""
+    wfix_t(ξi ::sTfpe,
+           ei ::Float64,
+           xav::Float64,
+           xsd::Float64,
+           acr::Float64,
+           xfs::Vector{Float64},
+           na ::Int64,
+           pv ::Vector{Float64})
+
+Choose most likely simulated lineage to fix with respect to the
+trait value **with uncertainty** of terminal branches.
+"""
+function wfix_t(ξi ::sTfpe,
+                ei ::Float64,
+                xav::Float64,
+                xsd::Float64,
+                acr::Float64,
+                xfs::Vector{Float64},
+                na ::Int64,
+                pv ::Vector{Float64})
+
+  # sample from proposal
+  empty!(pv)
+  wt = 0; sp = 0.0
+  for xfi in xfs
+    p = dnorm(xfi, xav, xsd)
+    push!(pv, p)
+    sp += p
+  end
+
+  if iszero(sp)
+    return 0, NaN, NaN
+  end
+
+  wt = _samplefast(pv, sp, na)
+  xp = xfs[wt]
+
+  # extract current `xfs` and estimate ratio
+  empty!(xfs)
+  _xfatt!(ξi, ei, xfs, 0.0)
+
+  sc = 0.0
+  for xfi in xfs
+    sc += dnorm(xfi, xav, xsd)
+  end
+
+  acr += log(sp/sc)
+
+  return wt, acr, xp
+end
 
 
 
@@ -1168,7 +1278,7 @@ function wfix_t(ξi ::sTfpe,
   end
 
   if iszero(sp)
-    return 0, NaN
+    return 0, NaN, NaN
   end
 
   wt = _samplefast(pv, sp, na)
@@ -1176,20 +1286,17 @@ function wfix_t(ξi ::sTfpe,
   # extract current `xis` and estimate ratio
   empty!(xis)
   empty!(es)
-  nac, xic = _xatt!(ξi, ei, xis, es, 0.0, 0, NaN)
+  nac = _xiatt!(ξi, ei, xis, es, 0.0, 0)
 
   sc = 0.0
   for i in Base.OneTo(nac)
     eii = es[i]
-    """
-    here: shuld it be xic? or, rather, it is not xav!
-    """
     sc += dnorm(xav, xis[i] + α*eii, sqrt(eii)*σa)
   end
 
   acr += log(sp/sc)
 
-  return wt, acr
+  return wt, acr, xav
 end
 
 
@@ -1268,7 +1375,7 @@ Forward simulation for mid (fossil or not) branch.
 """
 function fsbi_m(bi ::iBffs,
                 xav::Float64,
-                xst::Float64,
+                xsd::Float64,
                 ξi ::sTfpe,
                 ξ1 ::sTfpe,
                 λ  ::Float64,
@@ -1311,13 +1418,13 @@ function fsbi_m(bi ::iBffs,
   pp = 1.0; pc = 1.0
   # if fix node
   if ifx(bi)
-    # if no uncertainty around trait value
-    if iszero(xst)
-      wt, acr, xp = wfix_ff(ξi, e(bi), xav, acr, xis, es, α, σa, na, pv)
-    # if uncertainty around trait value
+    # *with* uncertainty
+    if xsd > 0.0
+      xp, wt, pp, pc, acr = 
+         wfix_ff(ξi, ξ1, e(bi), xav, xsd, acr, xfs, α, σa, na, pv)
+    # *without* uncertainty
     else
-       xp, wt, pp, pc, acr = 
-         wfix_ff(ξi, ξ1, e(bi), xav, xst, acr, xfs, α, σa, na, pv)
+      wt, acr, xp = wfix_ff(ξi, e(bi), xav, acr, xis, es, α, σa, na, pv)
     end
   # if non-fixed node
   else
